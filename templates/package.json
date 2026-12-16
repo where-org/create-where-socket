@@ -8,8 +8,8 @@
     "where-socket": "./bin/where-socket.js"
   },
   "scripts": {
-    "start": "NODE_ENV=$npm_config_mode node ./bin/where-socket.js ./config",
-    "dev": "NODE_ENV=$npm_config_mode node --watch ./bin/where-socket.js ./config"
+    "start": "NODE_ENV=$npm_config_mode node --env-file-if-exists=./.env ./bin/where-socket.js ./config",
+    "dev": "NODE_ENV=$npm_config_mode node --env-file-if-exists=./.env --watch ./bin/where-socket.js ./config"
   },
   "dependencies": {
   }

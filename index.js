@@ -8,14 +8,10 @@ import { parseArgs } from 'node:util';
 import fs from 'fs-extra';
 import prompts from 'prompts';
 
+import manifest from './package.json' with { type: 'json' };
+const { dependencies, features } = manifest.where;
+
 const main = async () => {
-
-  // package
-  const socketPackage = { name: '@where-org/where-socket', version: '^2.0.0', },
-        socketAppGeneralPackage = { name: '@where-org/where-socket-app-general', version: '^2.0.0', };
-
-  // config
-  const socketAppConfig = ['config/socket-app.yaml'];
 
   // args
   const { values, positionals } = parseArgs({
@@ -51,30 +47,37 @@ const main = async () => {
   const srcDir = path.resolve(import.meta.dirname, 'templates'),
         destDir = path.resolve(process.cwd(), packageName);
 
+  const featureFiles = Object.values(features).flatMap(v => v.files ?? []);
+
   fs.copySync(srcDir, destDir, {
-    filter: (v1) => !socketAppConfig.some((v2) => v1.includes(v2)),
+    filter: (v1) => !featureFiles.some((v2) => v1.includes(v2)),
   });
 
-  fs.writeFileSync(path.resolve(destDir, socketAppConfig[0]), '');
+  const renameFiles = { gitignore: '.gitignore' };
 
-  // package.json
+  Object.entries(renameFiles).forEach(([k, v]) => (
+    fs.moveSync(path.resolve(destDir, k), path.resolve(destDir, v))
+  ));
+
+  featureFiles.forEach(v => fs.writeFileSync(path.resolve(destDir, v), ''));
+
+  const selected = Object.entries(features).filter(([k]) => values[k] ?? result[k]).map(([, v]) => v);
+
   const packageJsonPath = path.resolve(destDir, 'package.json'),
         packageJson = JSON.parse(fs.readFileSync(packageJsonPath));
 
-  packageJson.dependencies[socketPackage.name] = socketPackage.version;
+  const packageDependencies = selected.reduce((a, v) => ({
+    ...a,
+    ...v.dependencies,
+  }), { ...packageJson.dependencies, ...dependencies });
 
-  if (module || result.module) {
-
-    packageJson.dependencies[socketAppGeneralPackage.name] = socketAppGeneralPackage.version;
-
-    socketAppConfig.forEach(v => (
-      fs.copySync(path.resolve(srcDir, v), path.resolve(destDir, v))
-    ));
-
-  }
+  selected
+    .flatMap(v => v.files ?? [])
+    .forEach(v => fs.copySync(path.resolve(srcDir, v), path.resolve(destDir, v)));
 
   fs.writeFileSync(
-    packageJsonPath, JSON.stringify({ ...packageJson, name: packageName }, null, 2)
+    packageJsonPath,
+    JSON.stringify({ ...packageJson, name: packageName, dependencies: packageDependencies }, null, 2)
   );
 
   console.log(`

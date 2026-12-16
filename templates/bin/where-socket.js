@@ -6,7 +6,7 @@ import path from 'node:path';
 import * as where from '@where-org/where-socket';
 
 const resolve = (module) => {
-  return module.indexOf('#module') === -1 ? import.meta.resolve(module) : module;
+  return !module.startsWith('#module') ? import.meta.resolve(module) : module;
 };
 
 // main
@@ -18,9 +18,9 @@ const main = async (dir) => {
   // config
   const socketConfig = await where.loadConfig(dir);
 
-  const socketAppConfig = Object.entries(socketConfig.app).reduce((o, [k, v]) => (
-    { ...o, [k]: { ...v, importPath: resolve(v.app.module) } }
-  ), {});
+  const socketAppConfig = Object.fromEntries(Object.entries(socketConfig.app).map(([k, v]) => (
+    [k, { app: { ...v.app, importPath: resolve(v.app.module) } }]
+  )));
 
   const socketAppMergedConfig = await where.mergeSpec(socketAppConfig, socketConfig.spec);
 
